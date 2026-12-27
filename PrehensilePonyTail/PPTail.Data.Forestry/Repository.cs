@@ -129,6 +129,7 @@ namespace PPTail.Data.Forestry
             var directory = _serviceProvider.GetService<IDirectory>();
 
             var results = new List<Entities.ContentItem>();
+            var filesById = new Dictionary<Guid, string>();
             var files = directory.EnumerateFiles(path);
             foreach (var file in files.Where(f => f.ToUpperInvariant().EndsWith(".MD", StringComparison.InvariantCulture)))
             {
@@ -145,8 +146,20 @@ namespace PPTail.Data.Forestry
                     throw new InvalidOperationException(message, ex);
                 }
 
-                if (contentItem is not null)
-                    results.Add(contentItem);
+                if (contentItem is null)
+                    continue;
+
+                // Missing YAML ids deserialize to Guid.Empty and do not identify a file.
+                if (contentItem.Id != Guid.Empty)
+                {
+                    if (filesById.TryGetValue(contentItem.Id, out var firstFile))
+                        throw new InvalidOperationException(
+                            $"Duplicate content id '{contentItem.Id}' in '{firstFile}' and '{file}'.");
+
+                    filesById.Add(contentItem.Id, file);
+                }
+
+                results.Add(contentItem);
             }
 
             return results;
